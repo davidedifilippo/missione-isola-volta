@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missione Isola Volta</title>
+<meta name="claude:search" content="Gioco web a livelli di elettrotecnica di base: per riportare l'energia su un'isola al buio bisogna risolvere enigmi su legge di Ohm, resistori in serie e parallelo, resistività, potenza, energia e fonti rinnovabili. Ogni enigma ha valori casuali, punti, indizi e serie di risposte esatte; ogni livello superato accende una parte dell'isola notturna disegnata in alto. Simile a un'escape room didattica o a un quiz con progressione.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#052a30;--card:#0b3b42;--card2:#0f4a52;--ink:#eaf6f2;--mut:#a7cbc6;--sand:#f4d9a6;--sun:#ffd84a;--coral:#ff6b4a;--line:#1d5d66}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:800}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.b1{background:var(--sun);color:#1b1500}.b2{background:transparent;color:var(--ink);border:2px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px) 10px}
+header h1{font-size:clamp(26px,4vw,38px);color:var(--sand)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:800;font-size:15px;white-space:nowrap}
+.chip small{color:var(--mut);font-weight:600;margin-right:6px;font-size:13px}
+.chip.hot{border-color:var(--sun);color:var(--sun)}
+</style>
+<header>
+  <h1>Missione Isola Volta</h1>
+  <div class="chips">
+    <span class="chip"><small>tecnico</small><span id="cNick">—</span></span>
+    <span class="chip"><small>grado</small><span id="cGrade">Principiante</span></span>
+    <span class="chip hot"><small>punti</small><span id="cScore">0</span></span>
+    <span class="chip" id="cStreakBox"><small>serie</small><span id="cStreak">0</span></span>
+  </div>
+</header>
+
+<style>
+#map{display:block;width:100%;max-height:380px;background:#03161c}
+#map .win{fill:#1a2a30;transition:fill .8s}
+#map .on .win{fill:var(--sun)}
+#map .glow{opacity:0;transition:opacity 1.2s}
+#map .on .glow{opacity:.85}
+#map .cab{fill:none;stroke:#30474d;stroke-width:2}
+#map .on .cab{stroke:var(--sun);stroke-dasharray:4 10;animation:fl 1s linear infinite}
+#map .pan{fill:#13303d;stroke:#3d6a78;stroke-width:1.5;transition:fill 1s}
+#map .on .pan{fill:#2b86b8}
+#map .bar{fill:#26393f}
+#map .on .bar{fill:var(--sun)}
+#map .blades{transform-origin:720px 82px}
+#map .on .blades{animation:spin 2.2s linear infinite}
+#map .beam{opacity:0}
+#map .on .beam{animation:beam 3s ease-in-out infinite}
+#map .lamp{fill:#2a3a40}#map .on .lamp{fill:var(--sun)}
+#map .star{animation:tw 3s ease-in-out infinite}
+#map .wv{animation:wave 7s linear infinite}
+@keyframes fl{to{stroke-dashoffset:-14}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes beam{0%,100%{opacity:.05}50%{opacity:.55}}
+@keyframes tw{50%{opacity:.25}}
+@keyframes wave{to{transform:translateX(-80px)}}
+.track{display:flex;gap:6px;padding:10px max(4vw,16px);overflow-x:auto;background:#03161c}
+.track div{flex:1 0 auto;border-radius:10px;padding:6px 12px;background:#0a2b31;color:var(--mut);font-weight:700;font-size:14px;text-align:center;border:1px solid #12404a}
+.track div b{display:block;font-family:"Baloo 2",Nunito,sans-serif;font-size:16px;color:var(--ink)}
+.track .done{background:var(--sun);color:#3a3000;border-color:var(--sun)}.track .done b{color:#1b1500}
+.track .now{border-color:var(--sun);color:var(--sun)}
+</style>
+<svg id="map" viewBox="0 0 800 300" preserveAspectRatio="xMidYMid meet" aria-label="L'isola: si accende una zona per ogni livello superato">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03161c"/><stop offset="1" stop-color="#0b4a54"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c5a64"/><stop offset="1" stop-color="#031c22"/></linearGradient>
+    <radialGradient id="gl"><stop offset="0" stop-color="#ffd84a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd84a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="800" height="300" fill="url(#sky)"/>
+  <g id="stars"></g>
+  <circle cx="610" cy="48" r="20" fill="#f4ecd0"/><circle cx="620" cy="42" r="18" fill="#05222a"/>
+  <path d="M0,215 C80,196 150,204 220,210 L220,230 L0,230Z" fill="#0d3c45"/>
+  <rect y="222" width="800" height="78" fill="url(#sea)"/>
+  <g class="wv" fill="none" stroke="#2f8b93" stroke-width="2" opacity=".55">
+    <path d="M0,240 q20,-6 40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0"/>
+    <path d="M20,268 q20,-6 40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0"/>
+  </g>
+  <!-- isola -->
+  <path d="M150,236 C190,196 260,180 340,182 C440,176 560,150 650,160 C720,168 770,206 790,236Z" fill="#e3c48d"/>
+  <path d="M175,214 C215,190 275,178 345,178 C445,172 560,146 650,154 C715,160 752,186 770,212 C700,196 600,192 480,196 C380,198 270,202 175,214Z" fill="#2f6b4f"/>
+  <path d="M30,240 C40,220 70,212 110,216 C130,220 140,232 145,240Z" fill="#41565c"/>
+
+  <!-- 5: faro e turbina -->
+  <g id="z5">
+    <polygon class="beam" points="75,118 -40,92 -40,146" fill="url(#bm)"/>
+    <polygon class="beam" points="85,118 200,92 200,146" fill="url(#bm)"/>
+    <path d="M68,222 L74,130 L86,130 L92,222Z" fill="#eef2f0"/>
+    <path d="M71,190 L89,190 L90,204 L70,204Z M73,156 L87,156 L88,170 L72,170Z" fill="#e0563c"/>
+    <rect x="72" y="112" width="16" height="16" rx="2" class="lamp"/>
+    <path d="M68,112 L80,100 L92,112Z" fill="#e0563c"/>
+    <circle cx="80" cy="120" r="26" fill="url(#gl)" class="glow"/>
+    <path d="M716,180 L719,84 L721,84 L724,180Z" fill="#dfe8e6"/>
+    <g class="blades" fill="#eef4f2">
+      <path d="M720,82 L716,34 L724,36Z"/><path d="M720,82 L763,104 L757,110Z"/><path d="M720,82 L679,108 L677,100Z"/>
+    </g>
+    <circle cx="720" cy="82" r="5" fill="#b9c8c5"/>
+  </g>
+  <!-- 1: capanna -->
+  <g id="z1">
+    <circle cx="210" cy="186" r="30" fill="url(#gl)" class="glow"/>
+    <rect x="190" y="178" width="42" height="26" fill="#7a5538"/>
+    <path d="M184,180 L211,160 L238,180Z" fill="#4a3324"/>
+    <rect x="198" y="185" width="11" height="10" class="win"/><rect x="214" y="186" width="9" height="18" fill="#3a2618"/>
+  </g>
+  <!-- 2: villaggio -->
+  <g id="z2">
+    <circle cx="300" cy="176" r="26" fill="url(#gl)" class="glow"/><circle cx="345" cy="170" r="26" fill="url(#gl)" class="glow"/><circle cx="390" cy="172" r="26" fill="url(#gl)" class="glow"/>
+    <rect x="284" y="168" width="34" height="26" fill="#d9774f"/><path d="M280,170 L301,152 L322,170Z" fill="#8c3e2a"/><rect x="292" y="175" width="9" height="9" class="win"/><rect x="305" y="175" width="9" height="9" class="win"/>
+    <rect x="330" y="160" width="32" height="32" fill="#e0b25a"/><path d="M326,162 L346,144 L366,162Z" fill="#8c3e2a"/><rect x="337" y="168" width="8" height="10" class="win"/><rect x="349" y="168" width="8" height="10" class="win"/>
+    <rect x="374" y="164" width="34" height="28" fill="#6aa3b5"/><path d="M370,166 L391,148 L412,166Z" fill="#8c3e2a"/><rect x="382" y="171" width="9" height="9" class="win"/><rect x="395" y="171" width="9" height="9" class="win"/>
+  </g>
+  <!-- 3: linea -->
+  <g id="z3">
+    <path class="cab" d="M410,160 Q424,170 440,150 Q462,162 490,146 Q514,158 540,142 Q556,152 566,150"/>
+    <path d="M439,150 V186 M489,146 V182 M539,142 V176" stroke="#6b4d36" stroke-width="4"/>
+    <path d="M432,152 H446 M482,148 H496 M532,144 H546" stroke="#6b4d36" stroke-width="3"/>
+  </g>
+  <!-- 4: campo solare e batterie -->
+  <g id="z4">
+    <path class="pan" d="M566,168 L590,150 L616,150 L592,168Z"/><path class="pan" d="M596,168 L620,150 L646,150 L622,168Z"/>
+    <path class="pan" d="M574,184 L598,166 L624,166 L600,184Z"/><path class="pan" d="M606,184 L630,166 L656,166 L632,184Z"/>
+    <rect x="660" y="158" width="30" height="26" rx="3" fill="#cfd8d6"/><rect x="664" y="162" width="22" height="4" fill="#5d6f73"/>
+    <rect x="665" y="169" width="5" height="11" class="bar"/><rect x="672" y="169" width="5" height="11" class="bar"/><rect x="679" y="169" width="5" height="11" class="bar"/>
+  </g>
+</svg>
+<nav class="track" id="track"></nav>
+
+<style>
+main{max-width:920px;margin:0 auto;padding:22px max(4vw,16px) 30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,28px);position:relative;overflow:hidden}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+.top h2{font-size:clamp(24px,3.4vw,32px);color:var(--sand)}
+.zone{color:var(--mut);font-weight:700}
+.pips{display:flex;gap:6px;margin:6px 0 14px}
+.pips i{width:30px;height:10px;border-radius:6px;background:#164a52}
+.pips i.d{background:var(--sun)}.pips i.c{background:#fff;animation:pulse 1.2s ease-in-out infinite}
+.pips i.boss{width:44px}
+@keyframes pulse{50%{opacity:.4}}
+.tag{display:inline-block;background:var(--card2);color:var(--sun);border-radius:8px;padding:2px 10px;font-weight:800;font-size:14px;margin-bottom:8px}
+.tag.boss{background:var(--coral);color:#fff}
+.q{font-size:18px;max-width:68ch;margin:8px 0 12px}
+.q b{color:var(--sand)}
+.fig{background:#08323a;border-radius:14px;padding:10px;margin:8px 0 14px}
+.sch{width:100%;max-width:540px;display:block;margin:auto}
+.sch .w{fill:none;stroke:#cfe6e2;stroke-width:3;stroke-linejoin:round}
+.sch .fl{fill:none;stroke:var(--sun);stroke-width:3.5;stroke-dasharray:1 17;stroke-linecap:round;animation:fl2 1.1s linear infinite}
+@keyframes fl2{to{stroke-dashoffset:-18}}
+.sch .r{fill:#08323a;stroke:var(--sand);stroke-width:3}
+.sch text{fill:var(--ink);font:700 14px Nunito,sans-serif}
+.sch .bp{stroke:var(--coral);stroke-width:4}.sch .bn{stroke:#cfe6e2;stroke-width:7}
+.sch .pl{fill:var(--coral);font-size:16px}
+.sch .tm{fill:var(--sun)}
+.sch .ar{stroke:var(--sun);stroke-width:2.5;fill:none}
+.sch .dl{stroke:var(--sun);stroke-width:1.5;stroke-dasharray:3 4}
+.sch .bl{animation:spin2 2s linear infinite}
+@keyframes spin2{to{transform:rotate(360deg)}}
+.ans{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ans input{width:170px;min-height:48px;border-radius:12px;border:2px solid var(--line);background:#062a30;color:var(--ink);padding:0 14px;font-size:20px;font-weight:800}
+.ans select{min-height:48px;border-radius:12px;border:2px solid var(--line);background:#062a30;color:var(--ink);padding:0 10px;font-weight:800}
+.unit{font-weight:800;font-size:18px;color:var(--sand)}
+.choices{display:flex;flex-wrap:wrap;gap:10px}
+.choices button{background:#062a30;color:var(--ink);border:2px solid var(--line);font-size:18px}
+.choices button:hover{border-color:var(--sun)}
+.fb{min-height:28px;margin-top:12px;font-weight:800;font-size:17px}
+.fb.ok{color:var(--sun)}.fb.ko{color:var(--coral)}
+.box{border-radius:14px;padding:12px 16px;margin-top:12px}
+.hintb{background:#08323a;border-left:4px solid var(--sun)}
+.solb{background:#3a1d17;border-left:4px solid var(--coral)}
+.solb.good{background:#2e2a0c;border-left-color:var(--sun)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.shake{animation:sh .4s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.float{position:absolute;right:24px;top:20px;font:800 30px "Baloo 2",sans-serif;color:var(--sun);animation:up 1.4s ease-out forwards;pointer-events:none}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}
+.spark{position:absolute;width:8px;height:8px;border-radius:2px;pointer-events:none;animation:sp 1s ease-out forwards}
+@keyframes sp{to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+</style>
+<main>
+  <section class="card" id="game" aria-live="polite"></section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(2,16,20,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov.show{display:flex}
+.modal{background:var(--card);border:2px solid var(--sun);border-radius:22px;max-width:560px;width:100%;padding:clamp(18px,4vw,32px);max-height:92vh;overflow:auto}
+.modal h2{font-size:clamp(28px,5vw,42px);color:var(--sun);margin-bottom:10px}
+.modal p{margin:8px 0}
+.modal input{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--line);background:#062a30;color:var(--ink);padding:0 14px;margin:8px 0}
+.big{font:800 clamp(40px,8vw,64px)/1 "Baloo 2",sans-serif;color:var(--sand)}
+.rows{margin:14px 0}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.row .tr{height:12px;border-radius:6px;background:#164a52;overflow:hidden}
+.row .tr i{display:block;height:100%;background:var(--sun)}
+.row .lo i{background:var(--coral)}
+.badge{display:inline-block;background:var(--sun);color:#1b1500;font:800 22px "Baloo 2",sans-serif;border-radius:14px;padding:4px 16px;margin:6px 0}
+</style>
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+
+<style>
+footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 30px;color:var(--mut);font-size:14px;max-width:920px;margin:0 auto}
+footer h3{font-size:18px;color:var(--ink);margin-bottom:6px}
+footer a{color:var(--sand)}
+</style>
+<footer>
+  <h3>Licenza</h3>
+  <p>© 2026 Prof. Di Filippo Davide. Il codice è distribuito sotto <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3 o successiva</a>; i contenuti didattici (testi degli enigmi, storia, illustrazioni) sotto <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.it">CC BY-SA 4.0</a>.</p>
+  <p>Termine aggiuntivo ai sensi della sezione 7b della GPLv3: le versioni modificate devono mantenere visibile la dicitura <b>"Autore originale: Prof. Di Filippo Davide"</b>.</p>
+  <p>Autore originale: Prof. Di Filippo Davide · Classe seconda, Scienze e Tecnologie Applicate.</p>
+</footer>
+
+<script id="gen">
+{
+/* ===== utilità numeriche ===== */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=(x,s=3)=>{if(!isFinite(x))return'—';return Number(Number(x).toPrecision(s)).toLocaleString('it-IT',{maximumFractionDigits:8})};
+const eng=(x,u)=>{const a=Math.abs(x);for(const[f,p] of [[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ']]){if(a>=f*0.9995||f===1e-6)return fmt(x/f)+' '+p+u}};
+const RHO={rame:0.0172,alluminio:0.0282};
+const U={A:[['mA',1e-3],['A',1]],V:[['mV',1e-3],['V',1]],R:[['Ω',1],['kΩ',1e3],['MΩ',1e6]],Rs:[['mΩ',1e-3],['Ω',1]],W:[['mW',1e-3],['W',1],['kW',1e3]],E:[['Wh',1e-3],['kWh',1]],J:[['J',1],['kJ',1e3]],C:[['C',1]],mm2:[['mm²',1]],m:[['m',1]],h:[['h',1]],eur:[['€',1]],pct:[['%',1]],Ah:[['Ah',1]]};
+
+/* ===== disegno degli schemi (simboli IEC) ===== */
+const svg=(i,h=205)=>`<svg class="sch" viewBox="0 0 410 ${h}">${i}</svg>`;
+const wire=d=>`<path class="w" d="${d}"/><path class="fl" d="${d}"/>`;
+const res=(x,y,l,pos='a')=>`<rect class="r" x="${x-25}" y="${y-9}" width="50" height="18" rx="3"/><text x="${x}" y="${pos==='a'?y-17:y+31}" text-anchor="middle">${l}</text>`;
+const resV=(x,y,l,side='r')=>`<rect class="r" x="${x-9}" y="${y-25}" width="18" height="50" rx="3"/><text x="${side==='r'?x+16:x-16}" y="${y+5}" text-anchor="${side==='r'?'start':'end'}">${l}</text>`;
+const bat=(x,y,l)=>`<rect x="${x-22}" y="${y-13}" width="44" height="26" fill="#08323a"/><line class="bp" x1="${x-19}" y1="${y-6}" x2="${x+19}" y2="${y-6}"/><line class="bn" x1="${x-9}" y1="${y+6}" x2="${x+9}" y2="${y+6}"/><text x="${x-28}" y="${y+5}" text-anchor="end">${l}</text><text class="pl" x="${x+24}" y="${y-6}">+</text>`;
+const frame=v=>v?wire('M90,99V40H330V170H90V111')+bat(90,105,v):wire('M90,40H330V170H90')+`<circle class="tm" cx="90" cy="40" r="6"/><circle class="tm" cx="90" cy="170" r="6"/><text x="74" y="45" text-anchor="end">A</text><text x="74" y="175" text-anchor="end">B</text>`;
+const CN=['nero','marrone','rosso','arancio','giallo','verde','blu','viola','grigio','bianco'];
+const CC=['#111','#7b4a1e','#d62828','#f77f00','#fcbf49','#2a9d4f','#1f6fd1','#7b2cbf','#8d99ae','#f1f1f1'];
+const colorRes=b=>svg(`<line x1="30" y1="90" x2="120" y2="90" stroke="#b8c4c2" stroke-width="5"/><line x1="290" y1="90" x2="380" y2="90" stroke="#b8c4c2" stroke-width="5"/>
+<path d="M120,66 Q120,58 132,58 H150 Q160,66 175,66 H235 Q250,66 260,58 H278 Q290,58 290,66 V114 Q290,122 278,122 H260 Q250,114 235,114 H175 Q160,114 150,122 H132 Q120,122 120,114Z" fill="#e8c99b"/>
+<rect x="138" y="58" width="13" height="64" fill="${CC[b[0]]}"/><rect x="170" y="66" width="13" height="48" fill="${CC[b[1]]}"/><rect x="198" y="66" width="13" height="48" fill="${CC[b[2]]}"/><rect x="258" y="58" width="13" height="64" fill="#d4af37"/>
+<path d="M126,72 H284" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>`,180);
+const bulbs=n=>{const xs=[...Array(n)].map((_,i)=>60+i*(290/(n-1)));return svg(wire('M40,40H360')+wire('M40,150H360')+xs.map(x=>`<path class="w" d="M${x},40V78 M${x},120V150"/><circle cx="${x}" cy="94" r="24" fill="#ffd84a" opacity=".25"/><circle cx="${x}" cy="94" r="15" fill="#ffd84a"/><rect x="${x-7}" y="108" width="14" height="12" rx="2" fill="#b8c4c2"/>`).join('')+`<text x="20" y="45" text-anchor="middle">+</text><text x="20" y="155" text-anchor="middle">−</text>`,190)};
+const pic={
+ sun:()=>svg(`<circle cx="70" cy="60" r="26" fill="#ffd84a"/>${[0,45,90,135,180,225,270,315].map(a=>`<line x1="70" y1="60" x2="${70+44*Math.cos(a*Math.PI/180)}" y2="${60+44*Math.sin(a*Math.PI/180)}" stroke="#ffd84a" stroke-width="3" stroke-dasharray="0 32 12"/>`).join('')}
+ ${[0,1,2].map(i=>`<path d="M${150+i*80},150 L${190+i*80},95 L${250+i*80},95 L${210+i*80},150Z" fill="#2b86b8" stroke="#9fd0e6" stroke-width="2"/><path d="M${170+i*80},122 H${230+i*80} M${190+i*80},150 L${230+i*80},95" stroke="#9fd0e6" stroke-width="1.2"/>`).join('')}`,170),
+ wind:()=>svg(`<path d="M196,165 L201,60 L205,60 L210,165Z" fill="#dfe8e6"/><g class="bl" style="transform-origin:203px 58px"><path d="M203,58 L197,4 L209,6Z" fill="#eef4f2"/><path d="M203,58 L252,84 L245,92Z" fill="#eef4f2"/><path d="M203,58 L156,88 L153,79Z" fill="#eef4f2"/></g><circle cx="203" cy="58" r="6" fill="#b9c8c5"/>${[0,1,2].map(i=>`<path d="M${40+i*12},${50+i*28} h60" stroke="#9fd0e6" stroke-width="3" stroke-linecap="round" opacity=".7"/>`).join('')}`,170),
+ batt:()=>svg(`<rect x="120" y="40" width="170" height="100" rx="10" fill="#cfd8d6"/><rect x="290" y="70" width="12" height="40" rx="3" fill="#cfd8d6"/>${[0,1,2,3].map(i=>`<rect x="${134+i*38}" y="54" width="30" height="72" rx="4" fill="${i<3?'#ffd84a':'#5d6f73'}"/>`).join('')}<text x="105" y="70" text-anchor="end" style="font-size:22px;fill:#ff6b4a">+</text><text x="105" y="125" text-anchor="end" style="font-size:22px">−</text>`,170),
+ house:()=>svg(`<rect x="130" y="70" width="150" height="90" fill="#e0b25a"/><path d="M115,74 L205,14 L295,74Z" fill="#8c3e2a"/><rect x="150" y="90" width="34" height="28" fill="#ffd84a"/><rect x="226" y="90" width="34" height="28" fill="#ffd84a"/><rect x="192" y="118" width="26" height="42" fill="#6b4d36"/>`+wire('M20,150H130'),170),
+ plug:()=>svg(`<rect x="150" y="40" width="110" height="110" rx="14" fill="#cfd8d6"/><circle cx="205" cy="105" r="30" fill="#5d6f73"/><circle cx="205" cy="105" r="18" fill="#2b86b8"/><rect x="168" y="52" width="50" height="10" rx="3" fill="#5d6f73"/><circle cx="242" cy="57" r="5" fill="#ff6b4a"/>`+wire('M40,140H150'),170),
+ kettle:()=>svg(`<path d="M160,150 L170,70 H250 L260,150Z" fill="#cfd8d6"/><path d="M250,85 Q290,95 262,130" fill="none" stroke="#cfd8d6" stroke-width="10"/><path d="M170,70 L150,55" stroke="#cfd8d6" stroke-width="10" stroke-linecap="round"/>${[0,1,2].map(i=>`<path d="M${190+i*15},55 q-8,-12 0,-24 q8,-12 0,-24" fill="none" stroke="#9fd0e6" stroke-width="3" opacity=".7"/>`).join('')}`+wire('M40,140H162'),170)
+};
+
+/* ===== generatori di enigmi ===== */
+const G={
+/* --- Livello 1: Principiante --- */
+ohmI(){const V=pick([4.5,6,9,12,24]),R=pick([47,68,100,150,220,330,470,680,1000,2200]),I=V/R;
+ return{t:'Legge di Ohm',ti:'Accendi la lampada',q:`La lampada della capanna ha una resistenza di <b>${eng(R,'Ω')}</b> ed è collegata a una batteria da <b>${fmt(V)} V</b>. Quanta <b>corrente</b> la attraversa?`,svg:svg(frame(fmt(V)+' V')+res(210,40,'lampada '+eng(R,'Ω'))),a:I,u:'A',
+ hint:'Legge di Ohm: I = V / R. Volt diviso ohm dà ampere; volt diviso kilo-ohm dà milliampere.',sol:`I = V / R = ${fmt(V)} V / ${eng(R,'Ω')} = <b>${eng(I,'A')}</b>`}},
+ohmV(){const R=pick([1,2.2,3.3,4.7,6.8,10]),I=pick([0.5,1,1.5,2,2.5,3]),V=R*I;
+ return{t:'Legge di Ohm',ti:'Il multimetro del guardiano',q:`Il multimetro misura una corrente di <b>${fmt(I)} mA</b> in un resistore da <b>${fmt(R)} kΩ</b>. Che <b>tensione</b> c'è ai suoi capi?`,svg:svg(frame('V = ?')+res(210,40,'R = '+fmt(R)+' kΩ')+`<text x="210" y="100" text-anchor="middle">I = ${fmt(I)} mA →</text>`),a:V,u:'V',
+ hint:'V = R · I. Trucco: kΩ × mA = V (i "kilo" e i "milli" si compensano).',sol:`V = R · I = ${fmt(R)} kΩ × ${fmt(I)} mA = <b>${fmt(V)} V</b>`}},
+ohmR(){const V=pick([5,9,12]),I=pick([15,20,25,30,40,50,60]),R=V/(I/1000);
+ return{t:'Legge di Ohm',ti:'Il pezzo mancante',q:`Per la lampada-spia della porta serve una corrente di <b>${I} mA</b> con una batteria da <b>${V} V</b>. Che <b>resistenza</b> deve avere il circuito?`,svg:svg(frame(V+' V')+res(210,40,'R = ?')+`<text x="210" y="100" text-anchor="middle">I = ${I} mA</text>`),a:R,u:'R',
+ hint:'R = V / I. Ricordati di trasformare i mA in A (dividi per 1000) prima di dividere.',sol:`R = V / I = ${V} V / ${fmt(I/1000)} A = <b>${eng(R,'Ω')}</b>`}},
+carica(){const I=pick([0.5,1,1.5,2]),t=pick([5,10,15,20,30]),Q=I*t*60;
+ return{t:'Corrente e carica',ti:'Elettroni in marcia',q:`Il caricabatterie della torcia eroga una corrente costante di <b>${fmt(I)} A</b> per <b>${t} minuti</b>. Quanta <b>carica elettrica</b> è passata nei fili?`,svg:pic.batt(),a:Q,u:'C',
+ hint:'La corrente è la carica che passa in un secondo: I = Q / t, quindi Q = I · t con il tempo in secondi.',sol:`t = ${t} min × 60 = ${t*60} s → Q = I · t = ${fmt(I)} A × ${t*60} s = <b>${fmt(Q,4)} C</b>`}},
+pot(){const VA=pick([9,12,15,24]),VB=pick([0,2,3,5,6]),R=pick([100,220,470,1000]),I=(VA-VB)/R;
+ return{t:'Potenziale elettrico',ti:'Salita e discesa',q:`Il punto A del circuito è a potenziale <b>V<sub>A</sub> = ${VA} V</b>, il punto B a <b>V<sub>B</sub> = ${VB} V</b>. Tra A e B c'è un resistore da <b>${eng(R,'Ω')}</b>. Quanta <b>corrente</b> scorre da A verso B?`,
+ svg:svg(wire('M100,100H310')+res(205,100,eng(R,'Ω'))+`<circle class="tm" cx="100" cy="100" r="7"/><circle class="tm" cx="310" cy="100" r="7"/><text x="100" y="140" text-anchor="middle">A: ${VA} V</text><text x="310" y="140" text-anchor="middle">B: ${VB} V</text>`,170),a:I,u:'A',
+ hint:'Ai capi del resistore c\'è la differenza di potenziale V<sub>AB</sub> = V<sub>A</sub> − V<sub>B</sub>. Poi usa la legge di Ohm.',sol:`V<sub>AB</sub> = ${VA} − ${VB} = ${VA-VB} V → I = ${VA-VB} V / ${eng(R,'Ω')} = <b>${eng(I,'A')}</b>`}},
+conv(){const c=pick([[pick([2.2,4.7,0.47,10,1.5,0.68]),'kΩ','Ω',1e3],[pick([250,47,5,1200,350]),'mA','A',1e-3],[pick([0.33,1.2,0.05,0.007]),'V','mV',1e3],[pick([0.047,0.35,2.5,0.008]),'A','mA',1e3],[pick([3300,470000,1500000]),'Ω','kΩ',1e-3]]);
+ const a=c[0]*c[3];return{t:'Unità di misura',ti:'Il cartellino sbiadito',q:`Sul cartellino di un componente leggi <b>${fmt(c[0])} ${c[1]}</b>, ma il registro dell'isola vuole i valori in <b>${c[2]}</b>. Quanto devi scrivere?`,svg:'',a,u:[[c[2],1]],
+ hint:'k = 1000, m = 1/1000. Da una unità più grande a una più piccola il numero cresce; al contrario diminuisce.',sol:`${fmt(c[0])} ${c[1]} = <b>${fmt(a)} ${c[2]}</b>`}},
+b1(){const V1=pick([9,12]),I1=pick([30,40,60,80,100]),V2=pick([4.5,6,24]),R=V1/(I1/1000),I2=V2/R;
+ return{t:'Legge di Ohm',ti:'Il guardiano cambia batteria',q:`Con una batteria da <b>${V1} V</b> la lampada della capanna assorbe <b>${I1} mA</b>. Il guardiano la collega a una batteria da <b>${V2} V</b>. Quanta <b>corrente</b> assorbirà adesso? (la resistenza della lampada non cambia)`,svg:svg(frame(V1+' V → '+V2+' V')+res(210,40,'lampada')),a:I2,u:'A',
+ hint:'Due passi: prima trovi la resistenza della lampada con i dati della prima batteria, poi la nuova corrente.',sol:`R = ${V1} V / ${fmt(I1/1000)} A = ${eng(R,'Ω')} → I = ${V2} V / ${eng(R,'Ω')} = <b>${eng(I2,'A')}</b>`}},
+
+/* --- Livello 2: Maker --- */
+colori(){const b=pick([10,12,15,18,22,27,33,39,47,56,68,82]),m=ri(0,4),R=b*10**m,d=[Math.floor(b/10),b%10,m];
+ return{t:'Codice colori',ti:'Il cassetto dei ricambi',q:`Nel cassetto dei ricambi del villaggio trovi questo resistore. Quanto vale la sua <b>resistenza</b>? (la fascia dorata indica la tolleranza del 5 %)`,svg:colorRes(d),a:R,u:'R',
+ hint:'1ª e 2ª fascia sono le cifre, la 3ª è il moltiplicatore (quanti zeri aggiungere). Nero 0, marrone 1, rosso 2, arancio 3, giallo 4, verde 5, blu 6, viola 7, grigio 8, bianco 9.',
+ sol:`${CN[d[0]]} = ${d[0]}, ${CN[d[1]]} = ${d[1]}, ${CN[m]} = ${m} zeri → ${b}${'0'.repeat(m)} Ω = <b>${eng(R,'Ω')}</b>`}},
+serie3(){const r=[0,1,2].map(()=>pick([100,150,220,330,470,680,1000,1500,2200])),R=r[0]+r[1]+r[2];
+ return{t:'Serie e parallelo',ti:'Tre in fila',q:`Tre resistori sono collegati <b>in serie</b> tra i morsetti A e B. Quanto vale la <b>resistenza equivalente</b>?`,svg:svg(frame(null)+r.map((x,i)=>res(160+i*70,40,'R'+(i+1)+' '+eng(x,'Ω'),i%2?'b':'a')).join('')),a:R,u:'R',
+ hint:'In serie le resistenze si sommano: R<sub>eq</sub> = R1 + R2 + R3. Porta tutto nella stessa unità!',sol:`R<sub>eq</sub> = ${r.map(x=>eng(x,'Ω')).join(' + ')} = <b>${eng(R,'Ω')}</b>`}},
+par2(){const [a,b]=shuffle([1,1.5,2.2,3.3,4.7,6.8,10]).slice(0,2),R=a*b/(a+b)*1000;
+ return{t:'Serie e parallelo',ti:'Fianco a fianco',q:`Due resistori da <b>${fmt(a)} kΩ</b> e <b>${fmt(b)} kΩ</b> sono collegati <b>in parallelo</b>. Quanto vale la <b>resistenza equivalente</b>?`,svg:svg(frame(null)+wire('M250,40V170')+resV(250,105,'R1 '+fmt(a)+' kΩ','l')+resV(330,105,'R2 '+fmt(b)+' kΩ')),a:R,u:'R',
+ hint:'Per due resistori in parallelo: R<sub>eq</sub> = (R1 · R2) / (R1 + R2). Il risultato è sempre più piccolo della resistenza minore.',sol:`R<sub>eq</sub> = (${fmt(a)} × ${fmt(b)}) / (${fmt(a)} + ${fmt(b)}) = ${fmt(a*b)} / ${fmt(a+b)} = <b>${eng(R,'Ω')}</b>`}},
+parUg(){const n=pick([3,4,5,6]),R=pick([120,240,360,480]),V=pick([12,24]),I=n*V/R;
+ return{t:'Serie e parallelo',ti:'Le luci del porto',q:`Sul molo ci sono <b>${n} lampade uguali</b> da <b>${R} Ω</b>, collegate <b>in parallelo</b> alla linea a <b>${V} V</b>. Quanta <b>corrente totale</b> esce dalla linea?`,svg:bulbs(n),a:I,u:'A',
+ hint:'In parallelo ogni lampada ha ai capi tutta la tensione. Calcola la corrente di una lampada e moltiplica per il numero di lampade.',sol:`I<sub>1</sub> = ${V} V / ${R} Ω = ${eng(V/R,'A')} → I<sub>tot</sub> = ${n} × ${eng(V/R,'A')} = <b>${eng(I,'A')}</b>`}},
+serieV(){const V=pick([9,12,24]),r=[0,1,2].map(()=>pick([100,220,330,470,680,1000])),Rt=r[0]+r[1]+r[2],I=V/Rt,V2=I*r[1];
+ return{t:'Serie e parallelo',ti:'Chi prende quanta tensione?',q:`Tre resistori in serie sono alimentati a <b>${V} V</b>. Che <b>tensione</b> c'è ai capi di <b>R2</b>?`,svg:svg(frame(V+' V')+r.map((x,i)=>res(160+i*70,40,'R'+(i+1)+' '+eng(x,'Ω'),i%2?'b':'a')).join('')),a:V2,u:'V',
+ hint:'1) R<sub>eq</sub> = somma delle tre. 2) I = V / R<sub>eq</sub> (è la stessa in tutti). 3) V<sub>2</sub> = R2 · I.',sol:`R<sub>eq</sub> = ${eng(Rt,'Ω')} → I = ${V} / ${Rt} = ${eng(I,'A')} → V<sub>2</sub> = ${r[1]} Ω × ${eng(I,'A')} = <b>${fmt(V2)} V</b>`}},
+parI(){const V=pick([5,9,12]),[a,b]=shuffle([100,150,220,330,470]).slice(0,2),I=V/a+V/b;
+ return{t:'Serie e parallelo',ti:'Due strade per la corrente',q:`Due resistori in parallelo sono collegati a una batteria da <b>${V} V</b>. Quanta <b>corrente totale</b> eroga la batteria?`,svg:svg(frame(V+' V')+wire('M250,40V170')+resV(250,105,'R1 '+a+' Ω','l')+resV(330,105,'R2 '+b+' Ω')),a:I,u:'A',
+ hint:'Ogni ramo ha ai capi tutti i volt della batteria. Calcola la corrente di ciascun ramo e sommale (principio ai nodi).',sol:`I<sub>1</sub> = ${V}/${a} = ${eng(V/a,'A')}, I<sub>2</sub> = ${V}/${b} = ${eng(V/b,'A')} → I = <b>${eng(I,'A')}</b>`}},
+b2(){const V=pick([9,12,24]),R1=pick([100,220,330]),[R2,R3]=shuffle([220,330,470,680,1000]).slice(0,2),Rp=R2*R3/(R2+R3),Rt=R1+Rp,I=V/Rt;
+ return{t:'Serie e parallelo',ti:'La rete del villaggio',q:`R1 è in serie al parallelo di R2 e R3. La batteria è da <b>${V} V</b>. Quanta <b>corrente</b> eroga la batteria?`,svg:svg(frame(V+' V')+res(165,40,'R1 '+eng(R1,'Ω'))+wire('M250,40V170')+resV(250,105,'R2 '+eng(R2,'Ω'),'l')+resV(330,105,'R3 '+eng(R3,'Ω'))),a:I,u:'A',
+ hint:'Prima il parallelo R2 ‖ R3, poi sommalo a R1 (serie), infine I = V / R<sub>eq</sub>.',sol:`R2‖R3 = ${fmt(R2*R3)} / ${R2+R3} = ${eng(Rp,'Ω')} → R<sub>eq</sub> = ${R1} + ${fmt(Rp)} = ${eng(Rt,'Ω')} → I = ${V} / ${fmt(Rt)} = <b>${eng(I,'A')}</b>`}},
+
+/* --- Livello 3: Progettista --- */
+resFilo(){const m=pick(['rame','alluminio']),L=pick([10,20,25,50,100]),S=pick([0.5,0.75,1,1.5,2.5]),R=RHO[m]*L/S;
+ return{t:'Resistività',ti:'Quanto "frena" il cavo?',q:`Un filo di <b>${m}</b> (ρ = ${fmt(RHO[m])} Ω·mm²/m) è lungo <b>${L} m</b> e ha sezione <b>${fmt(S)} mm²</b>. Quanto vale la sua <b>resistenza</b>?`,svg:svg(`<path d="M40,90 H370" stroke="#c97a40" stroke-width="10" stroke-linecap="round"/><path d="M40,90 H370" class="fl"/><ellipse cx="40" cy="90" rx="6" ry="9" fill="#e0a070"/><text x="205" y="60" text-anchor="middle">L = ${L} m</text><text x="205" y="130" text-anchor="middle">S = ${fmt(S)} mm² · ${m}</text>`,160),a:R,u:'Rs',
+ hint:'Seconda legge di Ohm: R = ρ · L / S, con L in metri e S in mm².',sol:`R = ${fmt(RHO[m])} × ${L} / ${fmt(S)} = <b>${eng(R,'Ω')}</b>`}},
+lungh(){const m=pick(['rame','alluminio']),S=pick([0.5,1,1.5]),R=pick([0.5,1,2,3]),L=R*S/RHO[m];
+ return{t:'Resistività',ti:'La bobina di filo',q:`Ti serve un resistore da <b>${fmt(R)} Ω</b> fatto avvolgendo filo di <b>${m}</b> (ρ = ${fmt(RHO[m])} Ω·mm²/m) di sezione <b>${fmt(S)} mm²</b>. Quanti <b>metri</b> di filo servono?`,svg:'',a:L,u:'m',
+ hint:'Parti da R = ρ · L / S e ricava la lunghezza: L = R · S / ρ.',sol:`L = R · S / ρ = ${fmt(R)} × ${fmt(S)} / ${fmt(RHO[m])} = <b>${fmt(L)} m</b>`}},
+sezione(){const L=pick([25,30,40,50,60]),Rm=pick([0.2,0.25,0.4,0.5]),S=RHO.rame*2*L/Rm;
+ return{t:'Resistività',ti:'La linea dal campo solare',q:`Il campo solare dista <b>${L} m</b> dal villaggio. La linea è fatta di <b>due conduttori di rame</b> (andata e ritorno, ρ = 0,0172 Ω·mm²/m) e la resistenza totale dei fili non deve superare <b>${fmt(Rm)} Ω</b>. Qual è la <b>sezione minima</b>?`,svg:svg(frame('FV')+res(210,40,'filo '+L+' m')+res(210,170,'filo '+L+' m','b')+resV(330,105,'villaggio','l'),210),a:S,u:'mm2',
+ hint:'Attenzione: i metri di filo sono 2 · L (andata + ritorno). Poi S = ρ · L<sub>tot</sub> / R.',sol:`L<sub>tot</sub> = 2 × ${L} = ${2*L} m → S = 0,0172 × ${2*L} / ${fmt(Rm)} = <b>${fmt(S)} mm²</b>`}},
+caduta(){const V=pick([12,24]),RL=pick([2,3,4,6]),L=pick([5,10,15,20]),S=pick([1,1.5,2.5]),Rf=RHO.rame*L/S,VL=V*RL/(RL+2*Rf);
+ return{t:'Resistività',ti:'I volt persi per strada',q:`Una batteria da <b>${V} V</b> alimenta un carico da <b>${RL} Ω</b> con due fili di rame lunghi <b>${L} m</b> ciascuno, sezione <b>${fmt(S)} mm²</b> (ρ = 0,0172 Ω·mm²/m). Che <b>tensione</b> arriva davvero sul carico?`,svg:svg(frame(V+' V')+res(210,40,'filo')+res(210,170,'filo','b')+resV(330,105,'carico '+RL+' Ω','l'),210),a:VL,u:'V',
+ hint:'Ogni filo è una resistenza R<sub>f</sub> = ρ · L / S in serie al carico. Trova la corrente con la R totale, poi V<sub>carico</sub> = R<sub>carico</sub> · I.',sol:`R<sub>f</sub> = ${eng(Rf,'Ω')} ciascuno → R<sub>tot</sub> = ${RL} + 2 × ${fmt(Rf)} = ${fmt(RL+2*Rf,4)} Ω → I = ${eng(V/(RL+2*Rf),'A')} → V<sub>carico</sub> = <b>${fmt(VL)} V</b>`}},
+partitore(){const V=pick([9,12,24]),[a,b]=shuffle([1,2.2,3.3,4.7,10]).slice(0,2),Vo=V*b/(a+b);
+ return{t:'Partitore',ti:'Il sensore del pozzo',q:`Il sensore del pozzo vuole una tensione più bassa: si usa un <b>partitore</b> con R1 = <b>${fmt(a)} kΩ</b> e R2 = <b>${fmt(b)} kΩ</b> alimentato a <b>${V} V</b>. Quanto vale <b>V<sub>out</sub></b> ai capi di R2?`,
+ svg:svg(frame(V+' V')+res(210,40,'R1 '+fmt(a)+' kΩ')+resV(330,105,'R2 '+fmt(b)+' kΩ','l')+`<path class="dl" d="M330,40H372M330,170H372"/><path class="ar" d="M372,160V54"/><path d="M366,62L372,48L378,62Z" fill="#ffd84a"/><text x="372" y="196" text-anchor="middle">V out</text>`,205),a:Vo,u:'V',
+ hint:'Formula del partitore: V<sub>out</sub> = V · R2 / (R1 + R2).',sol:`V<sub>out</sub> = ${V} × ${fmt(b)} / (${fmt(a)} + ${fmt(b)}) = <b>${fmt(Vo)} V</b>`}},
+mista(){const r=[0,1,2,3].map(()=>pick([1,2.2,3.3,4.7,6.8,10])),s=r[0]+r[1],p=s*r[2]/(s+r[2]),R=(r[3]+p)*1000;
+ return{t:'Serie e parallelo',ti:'La rete intricata',q:`Nella rete tra A e B: <b>R1 = ${fmt(r[0])} kΩ</b> e <b>R2 = ${fmt(r[1])} kΩ</b> sono in serie in un ramo, in parallelo con <b>R3 = ${fmt(r[2])} kΩ</b>; tutto è in serie con <b>R4 = ${fmt(r[3])} kΩ</b>. Quanto vale la <b>resistenza equivalente</b>?`,
+ svg:svg(frame(null)+res(165,40,'R4')+wire('M250,40V170')+resV(250,75,'R1')+resV(250,135,'R2')+resV(330,105,'R3')),a:R,u:'R',
+ hint:'Lavora "dall\'interno verso l\'esterno": R1 + R2, poi il parallelo con R3, infine aggiungi R4.',sol:`R1+R2 = ${fmt(s)} kΩ → (${fmt(s)} ‖ ${fmt(r[2])}) = ${fmt(p)} kΩ → R<sub>eq</sub> = ${fmt(p)} + ${fmt(r[3])} = <b>${eng(R,'Ω')}</b>`}},
+b3(){const m=pick(['rame','alluminio']),RL=pick([3,4,5,6]),L=pick([20,30,40]),S=pick([1.5,2.5,4]),Rf=RHO[m]*L/S,pc=2*Rf/(RL+2*Rf)*100;
+ return{t:'Resistività',ti:'Lo spreco nascosto',q:`La linea a <b>24 V</b> verso la scuola dell'isola usa due fili di <b>${m}</b> (ρ = ${fmt(RHO[m])} Ω·mm²/m) lunghi <b>${L} m</b> ciascuno, sezione <b>${fmt(S)} mm²</b>. Il carico è da <b>${RL} Ω</b>. Che <b>percentuale</b> della potenza totale viene sprecata scaldando i fili?`,svg:svg(frame('24 V')+res(210,40,'filo')+res(210,170,'filo','b')+resV(330,105,'scuola '+RL+' Ω','l'),210),a:pc,u:'pct',
+ hint:'La corrente è la stessa ovunque (serie), quindi le potenze stanno come le resistenze: % = 2R<sub>f</sub> / (R<sub>carico</sub> + 2R<sub>f</sub>) × 100.',sol:`R<sub>f</sub> = ${eng(Rf,'Ω')} → 2R<sub>f</sub> = ${fmt(2*Rf)} Ω → % = ${fmt(2*Rf)} / ${fmt(RL+2*Rf,4)} × 100 = <b>${fmt(pc)} %</b>`}},
+
+/* --- Livello 4: Esperto --- */
+pVI(){const it=pick([['la pompa dell\'acqua',230,[2,3,3.5]],['il frigorifero della cooperativa',230,[0.6,0.8,1]],['la radio del porto',12,[1.5,2,2.5]],['la striscia LED del molo',24,[0.25,0.5,0.75]]]),I=pick(it[2]),P=it[1]*I;
+ return{t:'Potenza',ti:'Quanto "tira"?',q:`Collegato a <b>${it[1]} V</b>, ${it[0]} assorbe <b>${fmt(I)} A</b>. Quanta <b>potenza</b> assorbe?`,svg:pic.plug(),a:P,u:'W',
+ hint:'P = V · I. Volt per ampere dà watt.',sol:`P = ${it[1]} V × ${fmt(I)} A = <b>${eng(P,'W')}</b>`}},
+pScelta(){let R,I,P,ok=false;const W=[0.25,0.5,1,2,5];while(!ok){R=pick([10,22,47,100,220]);I=pick([50,100,150,200,300])/1000;P=R*I*I;ok=P>0.03&&P<4.6&&W.every(w=>Math.abs(P-w)/w>0.08)}
+ const c=W.findIndex(w=>w>=P);
+ return{t:'Potenza',ti:'Non bruciarlo!',q:`In un resistore da <b>${R} Ω</b> scorre una corrente di <b>${fmt(I*1000)} mA</b>. Quale resistore scegli dal magazzino? Prendi quello con la <b>potenza nominale più piccola</b> che regge senza bruciarsi.`,svg:svg(frame('')+res(210,40,R+' Ω')+`<text x="210" y="100" text-anchor="middle">I = ${fmt(I*1000)} mA</text>`),
+ ch:W.map(w=>fmt(w)+' W'),ca:c,a:c,
+ hint:'Calcola la potenza dissipata con P = R · I² (corrente in ampere!), poi scegli il primo valore nominale uguale o maggiore.',sol:`P = ${R} × (${fmt(I)})² = ${eng(P,'W')} → serve il resistore da <b>${fmt(W[c])} W</b>`}},
+pV2R(){const V=pick([5,9,12,24]),R=pick([10,22,47,100,220]),P=V*V/R;
+ return{t:'Potenza',ti:'Il riscaldatore dell\'acquario',q:`Il piccolo riscaldatore dell'acquario del porto è una resistenza da <b>${R} Ω</b> collegata a <b>${V} V</b>. Quanta <b>potenza</b> trasforma in calore?`,svg:svg(frame(V+' V')+res(210,40,R+' Ω')),a:P,u:'W',
+ hint:'Se conosci V e R non serve la corrente: P = V² / R.',sol:`P = ${V}² / ${R} = ${V*V} / ${R} = <b>${eng(P,'W')}</b>`}},
+energia(){const it=pick([['la lavatrice',2000,[1,1.5,2]],['il televisore',120,[3,4,5]],['la pompa dell\'acqua',750,[1,2,3]],['il computer portatile',65,[4,6,8]]]),h=pick(it[2]),E=it[1]*h/1000;
+ return{t:'Energia',ti:'Il contatore gira',q:`${it[0][0].toUpperCase()+it[0].slice(1)} (<b>${eng(it[1],'W')}</b>) resta accesa per <b>${fmt(h)} ore</b>. Quanta <b>energia</b> consuma?`,svg:pic.plug(),a:E,u:'E',
+ hint:'E = P · t. Watt per ore dà wattora (Wh); dividi per 1000 per i kWh.',sol:`E = ${it[1]} W × ${fmt(h)} h = ${fmt(it[1]*h)} Wh = <b>${fmt(E)} kWh</b>`}},
+costo(){const P=pick([1000,1200,1500,2000]),h=pick([1,2,3]),pr=pick([0.25,0.3,0.35]),E=P*h*30/1000,c=E*pr;
+ return{t:'Energia',ti:'La bolletta della locanda',q:`Lo scaldabagno della locanda (<b>${fmt(P)} W</b>) lavora <b>${h} ore al giorno</b> per <b>30 giorni</b>. L'energia costa <b>${fmt(pr)} €/kWh</b>. Quanto si <b>spende</b> nel mese?`,svg:pic.house(),a:c,u:'eur',
+ hint:'Calcola i kWh del mese (P in kW × ore al giorno × giorni) e moltiplica per il prezzo.',sol:`E = ${fmt(P/1000)} kW × ${h} h × 30 = ${fmt(E)} kWh → costo = ${fmt(E)} × ${fmt(pr)} = <b>${fmt(c,4)} €</b>`}},
+joule(){const P=pick([1500,2000,2200]),t=pick([2,3,4]),J=P*t*60;
+ return{t:'Energia',ti:'Il tè del pescatore',q:`Il bollitore da <b>${fmt(P)} W</b> resta acceso <b>${t} minuti</b>. Quanta <b>energia</b> consuma, in joule?`,svg:pic.kettle(),a:J,u:'J',
+ hint:'1 W = 1 J al secondo, quindi E = P · t con t in secondi.',sol:`t = ${t*60} s → E = ${P} W × ${t*60} s = ${fmt(J,4)} J = <b>${fmt(J/1000)} kJ</b>`}},
+battWh(){const V=pick([12,24,48]),Ah=pick([50,100,200]),E=V*Ah/1000;
+ return{t:'Energia',ti:'Il magazzino di energia',q:`La batteria del campo solare è da <b>${V} V</b> e <b>${Ah} Ah</b>. Quanta <b>energia</b> può immagazzinare?`,svg:pic.batt(),a:E,u:'E',
+ hint:'Energia di una batteria: E = V · capacità. Volt per amperora dà wattora (Wh).',sol:`E = ${V} V × ${Ah} Ah = ${V*Ah} Wh = <b>${fmt(E)} kWh</b>`}},
+autonomia(){const V=pick([12,24]),Ah=pick([50,100,150]),P=pick([40,60,100,150]),h=V*Ah/P;
+ return{t:'Energia',ti:'Quanto dura la notte?',q:`Una batteria da <b>${V} V – ${Ah} Ah</b> alimenta le luci della piazza, che assorbono <b>${P} W</b>. Per quante <b>ore</b> restano accese (batteria usata tutta)?`,svg:pic.batt(),a:h,u:'h',
+ hint:'Prima l\'energia in Wh (V · Ah), poi dividi per la potenza: t = E / P.',sol:`E = ${V} × ${Ah} = ${V*Ah} Wh → t = ${V*Ah} / ${P} = <b>${fmt(h)} h</b>`}},
+b4(){const L=shuffle([['frigorifero',150,24],['lavatrice',2000,1],['TV',120,4],['luci LED',60,6],['pompa',750,2],['computer',65,5],['forno',1800,1]]).slice(0,3),E=L.reduce((s,x)=>s+x[1]*x[2],0)/1000;
+ return{t:'Energia',ti:'Il bilancio di una casa',q:`Una casa del villaggio usa ogni giorno: ${L.map(x=>`<b>${x[0]}</b> ${eng(x[1],'W')} per ${x[2]} h`).join('; ')}. Quanta <b>energia al giorno</b> consuma in totale?`,svg:pic.house(),a:E,u:'E',
+ hint:'Calcola i Wh di ogni apparecchio (P × ore), sommali e trasforma in kWh.',sol:`${L.map(x=>`${x[1]}×${x[2]} = ${x[1]*x[2]} Wh`).join(' · ')} → totale ${fmt(E*1000,5)} Wh = <b>${fmt(E)} kWh</b>`}},
+
+/* --- Livello 5: Quasi ingegnere --- */
+fvGiorno(){const n=pick([4,6,8,10,12]),Wp=pick([300,350,400,450]),h=pick([4,4.5,5,5.5]),E=n*Wp*h/1000;
+ return{t:'Fonti rinnovabili',ti:'Il raccolto di sole',q:`Sul tetto della cooperativa ci sono <b>${n} pannelli</b> da <b>${Wp} Wp</b>. In questa stagione l'isola ha <b>${fmt(h)} ore equivalenti</b> di sole pieno al giorno. Quanta <b>energia al giorno</b> producono?`,svg:pic.sun(),a:E,u:'E',
+ hint:'Potenza di picco totale × ore equivalenti di sole = energia al giorno.',sol:`P = ${n} × ${Wp} = ${n*Wp} W → E = ${n*Wp} × ${fmt(h)} = ${fmt(E*1000,4)} Wh = <b>${fmt(E)} kWh</b>`}},
+nPann(){const E=pick([6,8,10,12,15]),Wp=pick([300,350,400]),h=pick([4,5]),n=Math.ceil(E*1000/(Wp*h));
+ return{t:'Fonti rinnovabili',ti:'Quanti pannelli?',q:`L'ambulatorio dell'isola consuma <b>${E} kWh al giorno</b>. Con pannelli da <b>${Wp} Wp</b> e <b>${h} ore equivalenti</b> di sole, quanti <b>pannelli</b> servono come minimo?`,svg:pic.sun(),a:n,int:true,u:[['pannelli',1]],
+ hint:'Un pannello produce Wp × ore al giorno. Dividi il fabbisogno per questa energia e arrotonda sempre per eccesso (mezzo pannello non esiste!).',sol:`un pannello: ${Wp} × ${h} = ${Wp*h} Wh/giorno → ${E*1000} / ${Wp*h} = ${fmt(E*1000/(Wp*h))} → <b>${n} pannelli</b>`}},
+rend(){const G=pick([800,900,1000]),A=pick([1.6,1.7,1.8,2]),P=pick([280,300,320,350,380]),e=P/(G*A)*100;
+ return{t:'Fonti rinnovabili',ti:'Quanto sole diventa elettricità?',q:`Su un pannello di <b>${fmt(A)} m²</b> arriva un irraggiamento di <b>${G} W/m²</b>. Il pannello eroga <b>${P} W</b> elettrici. Qual è il suo <b>rendimento</b>?`,svg:pic.sun(),a:e,u:'pct',
+ hint:'Potenza solare in ingresso = irraggiamento × area. Rendimento = P uscita / P ingresso × 100.',sol:`P<sub>in</sub> = ${G} × ${fmt(A)} = ${fmt(G*A)} W → η = ${P} / ${fmt(G*A)} × 100 = <b>${fmt(e)} %</b>`}},
+eolCase(){let P,h,Ec,n;do{P=pick([2,3,5,6]);h=pick([6,8,10,12]);Ec=pick([4,5,6,8]);n=Math.floor(P*h/Ec)}while(n<1||Math.abs(P*h/Ec-Math.round(P*h/Ec))<1e-9&&false);
+ return{t:'Fonti rinnovabili',ti:'Il vento del promontorio',q:`La turbina eolica sul promontorio eroga <b>${P} kW</b> e oggi il vento la fa girare a piena potenza per <b>${h} ore</b>. Ogni casa consuma <b>${Ec} kWh al giorno</b>. Quante <b>case</b> può alimentare per intero?`,svg:pic.wind(),a:n,int:true,u:[['case',1]],
+ hint:'E = P · t in kWh. Dividi per il consumo di una casa e arrotonda per difetto: una casa alimentata a metà resta al buio!',sol:`E = ${P} kW × ${h} h = ${P*h} kWh → ${P*h} / ${Ec} = ${fmt(P*h/Ec)} → <b>${n} case</b>`}},
+battNotte(){const E=pick([3,4,5,6]),V=pick([24,48]),Ah=E*1000/V;
+ return{t:'Fonti rinnovabili',ti:'Il sole di notte',q:`Di notte il villaggio consuma <b>${E} kWh</b>, che devono arrivare dalle batterie a <b>${V} V</b>. Che <b>capacità</b> (in Ah) serve come minimo?`,svg:pic.batt(),a:Ah,u:'Ah',
+ hint:'E = V · Ah, quindi Ah = E / V. Ricordati di portare i kWh in Wh!',sol:`Ah = ${E*1000} Wh / ${V} V = <b>${fmt(Ah)} Ah</b>`}},
+cavoTurb(){const P=pick([1500,2000,2400,3000]),L=pick([20,30,40,50]),S=pick([4,6,10]),I=P/48,R=RHO.rame*2*L/S,dV=I*R;
+ return{t:'Fonti rinnovabili',ti:'Dalla turbina alle batterie',q:`La turbina invia <b>${eng(P,'W')}</b> alle batterie a <b>48 V</b> con un cavo bipolare di rame (ρ = 0,0172 Ω·mm²/m) lungo <b>${L} m</b> (andata e ritorno = ${2*L} m di filo), sezione <b>${S} mm²</b>. Quanti <b>volt si perdono</b> sul cavo?`,svg:pic.wind(),a:dV,u:'V',
+ hint:'Tre passi: I = P / V; R<sub>cavo</sub> = ρ · 2L / S; caduta ΔV = R<sub>cavo</sub> · I.',sol:`I = ${P}/48 = ${eng(I,'A')} → R = 0,0172 × ${2*L} / ${S} = ${eng(R,'Ω')} → ΔV = <b>${fmt(dV)} V</b>`}},
+b5(){const P=pick([20,30,40,60]),Wp=pick([100,150,200]),h=pick([4,5]),E=P*12,n=Math.ceil(E/(0.8*Wp*h));
+ return{t:'Fonti rinnovabili',ti:'Riaccendi il faro!',q:`La lampada del faro (<b>${P} W</b>) resta accesa <b>12 ore</b> ogni notte con l'energia di una batteria, caricata di giorno da pannelli da <b>${Wp} Wp</b> con <b>${h} ore equivalenti</b> di sole. La ricarica della batteria ha un <b>rendimento dell'80 %</b>. Quanti <b>pannelli</b> servono come minimo?`,svg:pic.sun(),a:n,int:true,u:[['pannelli',1]],
+ hint:'Energia per notte = P × 12 h. I pannelli devono produrne di più, perché solo l\'80 % finisce nella batteria: E<sub>pannelli</sub> = E / 0,8. Poi dividi per Wp × ore e arrotonda per eccesso.',sol:`E = ${P} × 12 = ${E} Wh → servono ${E} / 0,8 = ${fmt(E/0.8)} Wh → un pannello dà ${Wp*h} Wh → ${fmt(E/0.8/(Wp*h))} → <b>${n} pannelli</b>`}}
+};
+
+const LV=[
+ {name:'Principiante',zone:'La capanna del guardiano',base:100,gens:['ohmI','ohmV','ohmR','carica','pot','conv'],boss:'b1',
+  intro:'La vecchia capanna del guardiano è il primo edificio da riaccendere. Qui servono legge di Ohm, corrente, potenziale e unità di misura.'},
+ {name:'Maker',zone:'Il villaggio dei pescatori',base:150,gens:['colori','serie3','par2','parUg','serieV','parI'],boss:'b2',
+  intro:'Al villaggio i cavi sono un groviglio di resistori in serie e in parallelo. Rimetti ordine!'},
+ {name:'Progettista',zone:'La linea elettrica',base:200,gens:['resFilo','lungh','sezione','caduta','partitore','mista'],boss:'b3',
+  intro:'Ora bisogna portare l\'energia dal campo solare al villaggio: scegli bene fili, sezioni e reti.'},
+ {name:'Esperto',zone:'Campo solare e batterie',base:250,gens:['pVI','pScelta','pV2R','energia','costo','joule','battWh','autonomia'],boss:'b4',
+  intro:'Il campo solare e le batterie sono il cuore dell\'impianto: potenze, energie e consumi devono tornare.'},
+ {name:'Quasi ingegnere',zone:'Il vento e il faro',base:300,gens:['fvGiorno','nPann','rend','eolCase','battNotte','cavoTurb'],boss:'b5',
+  intro:'Ultima missione: la turbina eolica sul promontorio e il faro, che guida le barche verso l\'isola.'}
+];
+
+window.ISOLA={G,LV,U,pick,shuffle,fmt,eng};
+}
+</script>
+
+<script id="ui">
+{
+const {G,LV,U,shuffle,fmt,eng}=window.ISOLA;
+const $=s=>document.querySelector(s);
+const KEY='isolaVolta.v1';
+let S=null;
+
+/* stelle */
+$('#stars').innerHTML=[...Array(46)].map((_,i)=>`<circle class="star" cx="${(i*173)%800}" cy="${(i*67)%150+6}" r="${i%5?1.1:1.8}" fill="#e9f4f0" style="animation-delay:${(i%7)*.4}s"/>`).join('');
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function fresh(nick){return{nick,lv:0,step:0,score:0,streak:0,best:0,st:{},order:mkOrder(0),cur:null,tries:0,hint:false,dead:false,solved:false,done:false}}
+function mkOrder(l){const L=LV[l];return shuffle(L.gens).slice(0,5).concat([L.boss])}
+function newPuzzle(){const k=S.order[S.step];const p=G[k]();p.g=k;S.cur=p;S.tries=0;S.hint=false;S.dead=false;S.solved=false;save()}
+
+function hud(){
+ $('#cNick').textContent=S?S.nick:'—';
+ $('#cGrade').textContent=S?(S.done?'Quasi ingegnere ✓':LV[S.lv].name):'Principiante';
+ $('#cScore').textContent=S?S.score.toLocaleString('it-IT'):'0';
+ $('#cStreak').textContent=S?S.streak:'0';
+ const lit=S?(S.done?5:S.lv):0;
+ for(let i=1;i<=5;i++)$('#z'+i).classList.toggle('on',i<=lit);
+ $('#track').innerHTML=LV.map((L,i)=>`<div class="${i<lit?'done':(i===lit&&S&&!S.done?'now':'')}"><b>${L.name}</b>${L.zone}</div>`).join('');
+}
+
+function render(){
+ hud();const p=S.cur,L=LV[S.lv],boss=S.step===5;
+ const pips=S.order.map((_,i)=>`<i class="${i<S.step?'d':i===S.step?'c':''}${i===5?' boss':''}"></i>`).join('');
+ const units=Array.isArray(p.u)?p.u:U[p.u];
+ let input='';
+ if(p.ch){input=`<div class="choices">${p.ch.map((c,i)=>`<button data-c="${i}" ${S.solved||S.dead?'disabled':''}>${c}</button>`).join('')}</div>`}
+ else{input=`<form class="ans" id="f"><input id="v" inputmode="decimal" autocomplete="off" placeholder="risultato" aria-label="Risultato" ${S.solved||S.dead?'disabled':''}>
+  ${units.length>1?`<select id="u" aria-label="Unità di misura" ${S.solved||S.dead?'disabled':''}><option value="">unità…</option>${units.map((u,i)=>`<option value="${i}">${u[0]}</option>`).join('')}</select>`:`<span class="unit">${units[0][0]}</span>`}
+  <button class="b1" ${S.solved||S.dead?'disabled':''}>Verifica</button></form>`}
+ const pts=worth();
+ $('#game').innerHTML=`
+ <div class="top"><h2>${L.zone}</h2><span class="zone">Grado: ${L.name} · enigma ${S.step+1} di 6</span></div>
+ <div class="pips">${pips}</div>
+ <span class="tag ${boss?'boss':''}">${boss?'Enigma finale del livello':p.t} · ${p.ti}</span>
+ <p class="q">${p.q}</p>
+ ${p.svg?`<div class="fig">${p.svg}</div>`:''}
+ ${input}
+ <div class="fb" id="fb"></div>
+ ${S.hint?`<div class="box hintb"><b>Indizio:</b> ${p.hint}</div>`:''}
+ ${S.dead?`<div class="box solb"><b>Soluzione:</b> ${p.sol}</div>`:''}
+ ${S.solved?`<div class="box solb good"><b>Ecco il ragionamento:</b> ${p.sol}</div>`:''}
+ <div class="acts">
+  ${!S.solved&&!S.dead&&!S.hint?`<button class="b2" id="bh">Indizio (−${Math.round(base()*0.3)} punti)</button>`:''}
+  ${S.dead?`<button class="b1" id="bn">Riprova con nuovi valori</button>`:''}
+  ${S.solved?`<button class="b1" id="bg">${S.step===5?'Completa il livello':'Prossimo enigma'}</button>`:''}
+  ${!S.solved&&!S.dead?`<span class="zone" style="align-self:center">Vale ${pts} punti · tentativi rimasti: ${3-S.tries}</span>`:''}
+ </div>`;
+ bind();
+ const v=$('#v');if(v&&!S.solved&&!S.dead)v.focus({preventScroll:true});
+}
+
+const base=()=>LV[S.lv].base*(S.step===5?2:1);
+function worth(){const b=base();let w=b*(1-0.25*S.tries);if(S.hint)w-=b*0.3;return Math.max(Math.round(b*0.2),Math.round(w))}
+
+function bind(){
+ const f=$('#f');if(f)f.addEventListener('submit',e=>{e.preventDefault();checkNum()});
+ document.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>verdict(+b.dataset.c===S.cur.ca,null,b)));
+ const bh=$('#bh');if(bh)bh.addEventListener('click',()=>{S.hint=true;save();render()});
+ const bn=$('#bn');if(bn)bn.addEventListener('click',()=>{newPuzzle();render()});
+ const bg=$('#bg');if(bg)bg.addEventListener('click',next);
+}
+
+const close=(x,a,p)=>p.int?Math.abs(x-a)<1e-9:Math.abs(x-a)<=Math.max(0.03*Math.abs(a),1e-12);
+function checkNum(){
+ const p=S.cur,fb=$('#fb'),raw=$('#v').value.trim().replace(/\s/g,'').replace(',','.');
+ const units=Array.isArray(p.u)?p.u:U[p.u];
+ if(raw===''||isNaN(+raw)){fb.className='fb ko';fb.textContent='Scrivi un numero (puoi usare la virgola).';return}
+ let ui=0;if(units.length>1){const s=$('#u').value;if(s===''){fb.className='fb ko';fb.textContent='Scegli anche l\'unità di misura!';return}ui=+s}
+ const val=+raw,si=val*units[ui][1];
+ if(close(si,p.a,p))return verdict(true);
+ let msg=null;
+ if(units.some((u,i)=>i!==ui&&close(val*u[1],p.a,p)))msg='Il numero è giusto, ma l\'unità di misura no!';
+ else if(!p.int&&(close(si*1000,p.a,p)||close(si/1000,p.a,p)))msg='Sei fuori di un fattore 1000: controlla multipli e sottomultipli (k, m).';
+ else if(p.int&&Math.abs(val-p.a)===1)msg='Ci sei quasi: pensa bene a come arrotondare.';
+ verdict(false,msg);
+}
+
+function verdict(ok,msg,btn){
+ const p=S.cur,fb=$('#fb'),st=S.st[p.t]||(S.st[p.t]={ok:0,err:0});
+ if(ok){
+  const first=S.tries===0&&!S.hint;
+  S.streak=first?S.streak+1:0;S.best=Math.max(S.best,S.streak);
+  let pts=worth();if(first)pts=Math.round(pts*(1+0.1*Math.min(S.streak-1,5)));
+  S.score+=pts;st.ok++;S.solved=true;save();render();
+  const f=$('#fb');f.className='fb ok';f.textContent=first&&S.streak>1?`Esatto! Serie di ${S.streak}: bonus attivo.`:'Esatto! Collegamento riuscito.';
+  burst('+'+pts);
+ }else{
+  S.tries++;st.err++;S.streak=0;
+  if(S.tries>=3){S.dead=true;save();render();const f=$('#fb');f.className='fb ko';f.textContent='Tre tentativi sbagliati: studia la soluzione, poi riprova con valori nuovi (questo enigma non dà punti).';}
+  else{save();render();const f=$('#fb');f.className='fb ko';f.textContent=(msg||'Non torna… ricontrolla i calcoli.')+` Tentativi rimasti: ${3-S.tries}.`;
+   $('#game').classList.remove('shake');void $('#game').offsetWidth;$('#game').classList.add('shake')}
+ }
+ hud();
+}
+
+function burst(t){
+ const g=$('#game'),fl=document.createElement('div');fl.className='float';fl.textContent=t;g.appendChild(fl);
+ const cols=['#ffd84a','#f4d9a6','#ff6b4a','#9fd0e6'];
+ for(let i=0;i<26;i++){const s=document.createElement('i');s.className='spark';s.style.left='50%';s.style.top='40%';s.style.background=cols[i%4];
+  s.style.setProperty('--x',(Math.cos(i)*(120+i*6))+'px');s.style.setProperty('--y',(Math.sin(i*1.7)*120-40)+'px');g.appendChild(s)}
+ setTimeout(()=>g.querySelectorAll('.float,.spark').forEach(e=>e.remove()),1500);
+}
+
+function next(){
+ if(S.step<5){S.step++;newPuzzle();render();window.scrollTo({top:$('#game').offsetTop-80,behavior:'smooth'});return}
+ const done=LV[S.lv];
+ if(S.lv===4){S.done=true;save();hud();final();return}
+ S.lv++;S.step=0;S.order=mkOrder(S.lv);newPuzzle();hud();
+ const L=LV[S.lv];
+ modal(`<h2>Livello superato!</h2><p>${esc(S.nick)}, hai riportato la luce in: <b>${done.zone}</b>.</p>
+ <p>Nuovo grado:</p><div class="badge">${L.name}</div>
+ <p><b>Prossima missione — ${L.zone}.</b> ${L.intro}</p>
+ <p>Punti: <b>${S.score.toLocaleString('it-IT')}</b> · serie migliore: <b>${S.best}</b></p>
+ <div class="acts"><button class="b1" id="mOk">Avanti!</button></div>`);
+ $('#mOk').addEventListener('click',()=>{closeM();render();window.scrollTo({top:0,behavior:'smooth'})});
+}
+
+function final(){
+ const rows=Object.entries(S.st).map(([t,v])=>({t,p:Math.round(v.ok/Math.max(1,v.ok+v.err)*100),e:v.err})).sort((a,b)=>a.p-b.p);
+ const weak=rows.filter(r=>r.p<70).slice(0,3).map(r=>r.t);
+ modal(`<h2>L'isola è accesa!</h2>
+ <p>Complimenti ${esc(S.nick)}: il faro è di nuovo acceso e le barche ritrovano la rotta. Hai raggiunto il grado <b>Quasi ingegnere</b>.</p>
+ <div class="big">${S.score.toLocaleString('it-IT')} punti</div>
+ <p>Serie migliore: <b>${S.best}</b> risposte esatte di fila al primo colpo.</p>
+ <h3 style="margin-top:14px">Precisione per argomento</h3>
+ <div class="rows">${rows.map(r=>`<div class="row"><span>${r.t}</span><span class="tr ${r.p<70?'lo':''}"><i style="width:${r.p}%"></i></span><b>${r.p}%</b></div>`).join('')}</div>
+ ${weak.length?`<p>Da ripassare: <b>${weak.join(', ')}</b>.</p>`:'<p>Nessun argomento sotto il 70 %: ottimo lavoro!</p>'}
+ <p style="color:var(--mut);font-size:14px">Mostra questa schermata al professore.</p>
+ <div class="acts"><button class="b1" id="mAg">Gioca ancora (nuovi valori)</button></div>`);
+ $('#mAg').addEventListener('click',()=>{S=fresh(S.nick);newPuzzle();closeM();render();window.scrollTo({top:0})});
+ $('#game').innerHTML=`<div class="top"><h2>Missione compiuta</h2></div><p class="q">L'isola è completamente illuminata. Punteggio finale: <b>${S.score.toLocaleString('it-IT')}</b>.</p><div class="acts"><button class="b1" id="rf">Rivedi il riepilogo</button></div>`;
+ $('#rf').addEventListener('click',final);
+}
+
+function modal(h){$('#modal').innerHTML=h;$('#ov').classList.add('show')}
+function closeM(){$('#ov').classList.remove('show')}
+
+function start(){
+ const old=load();
+ modal(`<h2>Missione Isola Volta</h2>
+ <p>Una tempesta ha distrutto il vecchio generatore a gasolio: l'isola di Volta è al buio. Tu sei il tecnico appena sbarcato con il compito di portare qui <b>energia rinnovabile</b>.</p>
+ <p>Ogni enigma risolto collega un pezzo dell'impianto. Supera i 5 livelli, da <b>Principiante</b> a <b>Quasi ingegnere</b>, per riaccendere capanna, villaggio, linea, campo solare e faro.</p>
+ <p style="color:var(--mut);font-size:15px">I numeri cambiano per ogni giocatore: puoi chiedere aiuto per il metodo, ma il risultato devi trovarlo tu. 3 tentativi per enigma; le risposte sono accettate entro il 3 %.</p>
+ ${old&&old.cur?`<div class="acts"><button class="b1" id="mC">Continua come ${esc(old.nick)}</button></div><p style="margin-top:16px">Oppure inizia una nuova partita:</p>`:''}
+ <label for="nick"><b>Il tuo nome o soprannome</b></label>
+ <input id="nick" maxlength="24" autocomplete="off" placeholder="es. Marco R.">
+ <div class="acts"><button class="${old&&old.cur?'b2':'b1'}" id="mN">${old&&old.cur?'Nuova partita':'Salpa verso l\'isola'}</button></div>
+ <p class="fb ko" id="mE"></p>`);
+ const c=$('#mC');if(c)c.addEventListener('click',()=>{S=old;closeM();if(S.done){hud();final()}else render()});
+ let armed=false;
+ const go=()=>{const n=$('#nick').value.trim();if(!n){$('#mE').textContent='Scrivi un nome per iniziare.';return}
+  if(old&&old.cur&&!armed){armed=true;$('#mE').textContent='La partita salvata verrà cancellata: premi di nuovo per confermare.';return}
+  S=fresh(n);newPuzzle();closeM();render()};
+ $('#mN').addEventListener('click',go);
+ $('#nick').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+}
+hud();start();
+}
+</script>
+</body>
+</html>
